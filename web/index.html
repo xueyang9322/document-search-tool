@@ -1,0 +1,115 @@
+<html>
+<!-- /search 使用当前网页的协议、地址和端口。 -->
+<form id = "search-form" action="/search" method="get">
+
+<h1>文档搜索</h1>
+
+<p>请输入你想搜索的关键词：</p>
+<input name = "q" id="keyword">
+
+<p>请输入查询方式：</p>
+<select name="mode" id = "search_mode">
+<option value="match">MATCH</option>
+<option value="like">LIKE</option>
+</select>
+
+<button id="search-button" type="submit">搜索</button>
+
+</form>
+
+<p id="status">等待搜索</p>
+
+<script>
+    document.getElementById("status").textContent = "可以开始搜索了";
+</script>
+
+<pre id = "results">输入关键词后点击搜索。</pre>
+
+<script>
+    async function loadResults(event)
+    {
+        event.preventDefault();
+        const searchButton = document.getElementById("search-button");
+        const statusElement = document.getElementById("status");
+        const resultsElement = document.getElementById("results");
+
+        if (searchButton.disabled)
+        {
+            return;
+        }
+
+        searchButton.disabled = true;
+        statusElement.textContent = "正在搜索……";
+        resultsElement.textContent = "";
+
+        try
+        {
+            const keyword = document.getElementById("keyword").value;
+            const search_mode = document.getElementById("search_mode").value;
+            const response = await fetch("/search?q=" + encodeURIComponent(keyword) + "&mode=" + search_mode);
+            let data;
+
+            try
+            {
+                data = await response.json();
+            }
+            catch
+            {
+                resultsElement.textContent = "服务器返回的数据无法读取（HTTP " + response.status + "），请稍后重试。";
+                statusElement.textContent = "搜索失败";
+                return;
+            }
+
+            if (response.ok)
+            {
+                let output = "共 " + data.total + " 条匹配\n\n";
+
+                if (data.total === 0)
+                {
+                    output += "未找到匹配内容。\n";
+                }
+
+                for (const item of data.results)
+                {
+                    output += "文件：" + item.file_path + "\n";
+
+                    if (item.page_number === null)
+                    {
+                        output += "位置：第 " + item.line_number + " 行（TXT）\n";
+                    }
+                    else
+                    {
+                        output += "位置：第 " + item.page_number + " 页，第 " + item.line_number + " 行（PDF）\n";
+                    }
+
+                    output += "内容：" + item.content + "\n";
+                    output += "------------------------------------------------------\n\n";
+                }
+
+                resultsElement.textContent = output;
+                statusElement.textContent = "搜索完成";
+            }
+            else
+            {
+                resultsElement.textContent = data && typeof data.detail === "string"
+                    ? data.detail
+                    : "搜索请求失败（HTTP " + response.status + "），请稍后重试。";
+                statusElement.textContent = "搜索失败";
+            }
+        }
+        catch (error)
+        {
+            resultsElement.textContent = "无法完成搜索，请确认搜索服务正在运行后重试。";
+            statusElement.textContent = "搜索失败";
+            console.error("搜索请求失败：", error);
+        }
+        finally
+        {
+            searchButton.disabled = false;
+        }
+    }
+    document.getElementById("search-form").addEventListener("submit", loadResults);
+</script>
+
+</html>
+
